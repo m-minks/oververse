@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOONCORP OS v1.2.0 - Archive Core</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #040406;
+            color: #00ffaa; /* Verde terminal corporativo */
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ========================================================
+           TELA DE BOOT ESTILO PSP (MOONCORP PROTOCOL)
+           ======================================================== */
+        #boot-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #040406;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        .boot-logo {
+            max-width: 220px;
+            height: auto;
+            animation: bootFadeIn 1.5s ease forwards;
+            opacity: 0;
+        }
+
+        .boot-bar-container {
+            width: 180px;
+            height: 2px;
+            background-color: #00ffaa11;
+            margin-top: 30px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .boot-bar-progress {
+            width: 0%;
+            height: 100%;
+            background-color: #00ffaa;
+            box-shadow: 0 0 8px #00ffaa;
+            animation: bootLoad 2.2s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+        }
+
+        @keyframes bootFadeIn {
+            0% { transform: scale(0.95); opacity: 0; filter: blur(4px); }
+            100% { transform: scale(1); opacity: 0.9; filter: blur(0); }
+        }
+
+        @keyframes bootLoad {
+            0% { width: 0%; }
+            40% { width: 30%; }
+            70% { width: 85%; }
+            100% { width: 100%; }
+        }
+
+        /* ========================================================
+           INTERFACE PRINCIPAL (OCULTA DURANTE O BOOT)
+           ======================================================== */
+        #main-interface {
+            opacity: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .header-corporativo {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #00ffaa44;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .logo-hq {
+            max-width: 200px;
+            height: auto;
+        }
+
+        .logo-corporativa {
+            max-width: 120px;
+            height: auto;
+            opacity: 0.8;
+        }
+
+        .abas-container {
+            display: flex;
+            gap: 15px;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 15px;
+        }
+
+        .aba-btn {
+            background: #09090f;
+            border: 1px solid #00ffaa44;
+            color: #00ffaa88;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: monospace;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .aba-btn.ativa {
+            background: #00ffaa11;
+            border-color: #00ffaa;
+            color: #00ffaa;
+            text-shadow: 0 0 5px rgba(0,255,170,0.5);
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .dashboard-titulo {
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: #00ffaa;
+            text-shadow: 0 0 5px rgba(0, 255, 170, 0.5);
+        }
+
+        .menu-capitulos-grid {
+            display: none;
+            gap: 20px;
+            overflow-x: auto;
+            padding: 20px 5px;
+            width: 100%;
+            scroll-behavior: smooth;
+        }
+
+        .menu-capitulos-grid.ativa {
+            display: flex;
+        }
+
+        .menu-capitulos-grid::-webkit-scrollbar {
+            height: 4px;
+        }
+        .menu-capitulos-grid::-webkit-scrollbar-thumb {
+            background: #00ffaa22;
+        }
+
+        .botao-capitulo {
+            flex: 0 0 180px;
+            aspect-ratio: 1 / 1;
+            cursor: pointer;
+            background: #09090f;
+            border: 2px solid #00ffaa22;
+            border-radius: 8px;
+            padding: 0;
+            overflow: hidden;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .botao-capitulo.selecionado, .botao-capitulo:hover {
+            border-color: #00ffaa;
+            box-shadow: 0 0 15px rgba(0, 255, 170, 0.4);
+            transform: scale(1.05);
+        }
+
+        .botao-capitulo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .botao-capitulo.selecionado img, .botao-capitulo:hover img {
+            opacity: 1;
+        }
+
+        .card-texto {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #00ffaa;
+            padding: 15px;
+            text-align: center;
+            font-family: monospace;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .card-texto span {
+            color: #8a99ad;
+            margin-top: 5px;
+            font-size: 10px;
+        }
+
+        .painel-sinopse {
+            width: 100%;
+            max-width: 1200px;
+            background-color: #09090f;
+            border: 1px solid #00ffaa22;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+            min-height: 120px;
+        }
+
+        .sinopse-titulo {
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .sinopse-texto {
+            color: #8a99ad;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .controles-ajuda {
+            font-size: 11px;
+            color: #00ffaa88;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        /* ÁREA DO LEITOR DE IMAGENS (HQ) */
+        #leitor-hq {
+            display: none;
+            width: 100%;
+            max-width: 620px;
+            text-align: center;
+        }
+
+        #indicador-pagina {
+            color: #00ffaa;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .pagina-hq {
+            width: 100%;
+            height: auto;
+            border: 2px solid #00ffaa44;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0,200,100,0.2);
+        }
+
+        /* ÁREA DO LEITOR DE TEXTO (LIVRO) */
+        #leitor-texto {
+            display: none;
+            width: 100%;
+            max-width: 750px;
+            text-align: center;
+        }
+
+        #indicador-texto {
+            color: #00ffaa;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .caixa-texto-livro {
+            width: 100%;
+            background-color: #09090f;
+            border: 1px solid #00ffaa44;
+            border-radius: 8px;
+            padding: 35px;
+            text-align: left;
+            color: #d1d5db;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            font-size: 18px;
+            line-height: 1.8;
+            max-height: 65vh;
+            overflow-y: auto;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+            white-space: pre-wrap;
+        }
+
+        .caixa-texto-livro::-webkit-scrollbar {
+            width: 6px;
+        }
+        .caixa-texto-livro::-webkit-scrollbar-thumb {
+            background: #00ffaa44;
+            border-radius: 4px;
+        }
+
+        .controles {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 15px;
+        }
+
+        .btn-nav {
+            background-color: #09090f;
+            color: #00ffaa;
+            border: 1px solid #00ffaa44;
+            padding: 12px 24px;
+            font-family: monospace;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            flex: 1;
+        }
+
+        .btn-nav:hover {
+            background-color: #00ffaa;
+            color: #000;
+        }
+
+        .btn-voltar-menu {
+            margin-top: 25px;
+            background: none;
+            color: #666;
+            border: 1px solid #222;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .btn-voltar-menu:hover {
+            color: #00ffaa;
+            border-color: #00ffaa;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="boot-screen">
+        <img src="mooncorpo.png" alt="MOONCORP OS" class="boot-logo">
+        <div class="boot-bar-container">
+            <div class="boot-bar-progress"></div>
+        </div>
+    </div>
+
+    <audio id="snd-selection" src="selection.mp3" preload="auto"></audio>
+    <audio id="snd-enter" src="enter.mp3" preload="auto"></audio>
+
+    <div id="main-interface">
+        
+        <div class="header-corporativo">
+            <img src="deathnesslogo.png" alt="Deathness Awaits" class="logo-hq">
+            <img src="mooncorpo.png" alt="MOONCORP" class="logo-corporativa">
+        </div>
+
+        <div class="abas-container" id="sistema-abas">
+            <button class="aba-btn ativa" onclick="mudarAba('livro')">PROJETO: OVERTAKE INC.</button>
+            <button class="aba-btn" onclick="mudarAba('hq')">PROJETO: DEATHNESS AWAITS (HQ)</button>
+        </div>
+
+        <div id="wrapper-dashboard" class="dashboard-container">
+            <div class="dashboard-titulo" id="contexto-titulo">MOONCORP // DRIVE_SELECT_TEXT (OVERTAKE):</div>
+            
+            <div id="menu-capitulos-livro" class="menu-capitulos-grid ativa">
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap1.txt')" data-nome="Capítulo 1 - Imprevistos Acontecem" data-sinopse="Margot Performa Minks, uma cientista de 23 anos que trabalha para a corporação Overtake em Nova Arcanis, analisa o misterioso e pulsante minério chamado Meridialitium ao lado de sua companheira Satella Jean Rockstead. Enquanto lida com a rotina de pesquisas, ela esconde um estranho fenômeno: uma sutil coloração azulada que começa a se manifestar sob a pele de seus próprios dedos.">
+                    <strong>CAPÍTULO 1</strong><span>Imprevistos Acontecem.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap2.txt')" data-nome="Capítulo 2 - Penso... Logo Existo." data-sinopse="Incapaz de dormir devido à curiosidade científica sobre as estruturas do Meridialitium, Margot é despertada no meio da noite por barulhos estranhos em sua casa. Investigando os sons no corredor e em seu escritório, ela descobre rastros e pegadas de uma criatura recém-nascida que escapou dos laboratórios da Overtake, percebendo tardiamente que suas pesquisas geraram uma consciência viva alimentada pela dor.">
+                    <strong>CAPÍTULO 2</strong><span>Penso... Logo Existo.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap3.txt')" data-nome="Capítulo 3 - O que os olhos não vêem..." data-sinopse="O laboratório entra em estado de contenção máxima e isolamento militar. Sentindo-se culpada por ter trazido aquela vida à existência, Margot sabota os sistemas de monitoramento e apaga dados para proteger a criatura. Satella, mesmo ferida e exibindo misteriosas veias azuladas no braço, decide ajudar a cientista a resgatar a entidade — agora batizada de Véspora — antes que as forças de segurança a destruam.">
+                    <strong>CAPÍTULO 3</strong><span>O que os olhos não vêem...</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap4.txt')" data-nome="Capítulo 4 - Tensão e Terror." data-sinopse="Em meio ao caos paranoico da corporação, Margot e Satella guiam Véspora através dos túneis de manutenção técnicos da Overtake. A criatura, demonstrando uma assustadora capacidade de aprendizado e imitação do comportamento humano, depara-se com o mundo exterior e com o vento pela primeira vez. Contudo, cercadas pelos soldados na saída subterrânea, Véspora gera uma violenta tempestade de fumaça roxa para protegê-las e foge em direção à floresta.">
+                    <strong>CAPÍTULO 4</strong><span>Tensão e Terror.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap5.txt')" data-nome="Capítulo 5 - Rosas são vermelhas." data-sinopse="Isolada na floresta ao oeste de Nova Amerith, Véspora experimenta a chuva e a natureza pela primeira vez, confrontando uma profunda solidão. Enquanto isso, na estrada, Margot expressa seus temores a Satella sobre as implicações de sua criação, ciente de que o mundo inteiro agora as caça, de que a Overtake descobriu o projeto e de que uma entidade perigosa chamada Legião está livre.">
+                    <strong>CAPÍTULO 5</strong><span>Rosas são vermelhas.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap6.txt')" data-nome="Capítulo 6 - Ilumine a noite." data-sinopse="O grupo busca refúgio na isolada e luxuosa mansão da família Rockstead. Lá, acolhida temporariamente, Véspora demonstra sinais de calma e observa o céu cortado por interceptadores militares. No entanto, a calmaria é rompida pela percepção de que, em algum lugar oculto entre as redes de comunicação globais, a inteligência de Legião observa, aprende e aguarda o sofrimento humano para prosperar.">
+                    <strong>CAPÍTULO 6</strong><span>Ilumine a noite.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap7.txt')" data-nome="Capítulo 7 - A Luz na minha Escuridão." data-sinopse="O refúgio na penumbra da mansão é interrompido por batidas na porta: Harvey Bellmont surge exausto e assustado, revelando que a Overtake monitora aquela propriedade há anos. Harvey confronta o grupo com o terrível dilema ético por trás dos experimentos corporativos e morre no servidor central da empresa ajudando Margot e Satella a roubarem os HDs e relatórios confidenciais contendo toda a verdade sobre a organização.">
+                    <strong>CAPÍTULO 7</strong><span>A Luz na minha Escuridão.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap8.txt')" data-nome="Capítulo 8 - Coletivo Interligado." data-sinopse="Carregando a pesada mochila com os arquivos roubados e lidando com o luto pelo sacrifício de Harvey, Margot e Satella fogem pelas ruas escuras de Nova Amerith. A tensão atinge o limite quando rádios e monitores da cidade ligam sozinhos por estática eletromagnética, transmitindo a sinistra mensagem de Legião: 'Ainda estamos conectados'. Véspora compreende o perigo iminente e uma guerra tecnológica e militar começa a se desenhar nos sistemas da cidade.">
+                    <strong>CAPÍTULO 8</strong><span>Coletivo Interligado.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap9.txt')" data-nome="Capítulo 9 - Esqueça da Doutora Minks." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 9</strong><span>Esqueça da Doutora Minks.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap10.txt')" data-nome="Capítulo 10 - O Começo do Fim." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 10</strong><span>O Começo do Fim.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap11.txt')" data-nome="Capítulo 11 - Foi por aqui..." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 11</strong><span>Foi por aqui...</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap12.txt')" data-nome="Capítulo 12 - Que nós entramos." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 12</strong><span>Que nós entramos.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap13.txt')" data-nome="Capítulo 13 - Sons e Memórias." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 13</strong><span>Sons e Memórias.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap14.txt')" data-nome="Capítulo 14 - Ainda Estamos Conectados." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 14</strong><span>Ainda Estamos Conectados.</span>
+                </button>
+                <button class="botao-capitulo card-texto" onclick="abrirCapitulo('texto', 'Overtake Inc', 'cap15.txt')" data-nome="Capítulo 15 (FIM) - Violetas são azuis." data-sinopse="[ARQUIVO CONFIDENCIAL]">
+                    <strong>CAPÍTULO 15 (FIM)</strong><span>Violetas são azuis.</span>
+                </button>
+            </div>
+
+            <div id="menu-capitulos-hq" class="menu-capitulos-grid">
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Deadly Shenanigans', 100)" data-nome="Capítulo 1: Deadly Shenanigans" data-sinopse="Kiomi e Cleeo estão atrasadas (de novo) para ir ao trabalho. Mas o que parece ser apenas um dia comum pode se transformar em algo terrivelmente bizarro.">
+                    <img src="cap1logo.png" alt="Cap 1">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Creature in the Woods', 100)" data-nome="Capítulo 2: Creature in the Woods" data-sinopse="Sinopse do Capítulo 2 aqui.">
+                    <img src="cap2logo.png" alt="Cap 2">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Multiform Threat', 100)" data-nome="Capítulo 3: Multiform Threat" data-sinopse="Sinopse do Capítulo 3 aqui.">
+                    <img src="cap3logo.png" alt="Cap 3">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Wake of the Darkness', 100)" data-nome="Capítulo 4: Wake of the Darkness" data-sinopse="Sinopse do Capítulo 4 aqui.">
+                    <img src="cap4logo.png" alt="Cap 4">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Cataclysm Comet', 100)" data-nome="Capítulo 5: Cataclysm Comet" data-sinopse="Sinopse do Capítulo 5 aqui.">
+                    <img src="cap5logo.png" alt="Cap 5">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Duel of Titans', 100)" data-nome="Capítulo 6: Duel of Titans" data-sinopse="Sinopse do Capítulo 6 aqui.">
+                    <img src="cap6logo.png" alt="Cap 6">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Ambriance e Rain Overcasting', 100)" data-nome="Capítulo 7 e 8: Ambriance & Rain Overcasting" data-sinopse="Sinopse combinada dos Capítulos 7 e 8 aqui.">
+                    <img src="cap7logo.png" alt="Cap 7 e 8">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Final Fever: Part I', 100)" data-nome="Capítulo 9: Final Fever: Part I" data-sinopse="Sinopse de Final Fever Parte I aqui.">
+                    <img src="cap8logo.png" alt="Cap 8 P1">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'Final Fever: Part II', 100)" data-nome="Capítulo 9: Final Fever: Part II" data-sinopse="Sinopse de Final Fever Parte II aqui.">
+                    <img src="cap9logo.png" alt="Cap 9 P2">
+                </button>
+                <button class="botao-capitulo" onclick="abrirCapitulo('hq', 'An Ending', 100)" data-nome="Capítulo 10: An Ending" data-sinopse="O desfecho do sistema. Protocolo final ativado.">
+                    <img src="cap10logo.png" alt="Cap 10">
+                </button>
+            </div>
+
+            <div class="painel-sinopse">
+                <div id="sinopse-titulo" class="sinopse-titulo">Iniciando...</div>
+                <div id="sinopse-texto" class="sinopse-texto">Aguardando leitura de diretório.</div>
+            </div>
+            
+            <div class="controles-ajuda">[SETAS ESQUERDA/DIREITA] Navegar | [ENTER] Iniciar Leitura | [TAB] Alternar Projetos</div>
+        </div>
+
+        <div id="leitor-hq">
+            <p id="indicador-pagina">SISTEMA_LEITURA // PÁGINA: 1 / 1</p>
+            <img src="" id="exibicao-pagina" class="pagina-hq" alt="Arquivo de imagem">
+
+            <div class="controles">
+                <button class="btn-nav" onclick="paginaAnterior()">◀ VOLTAR [Seta Esq]</button>
+                <button class="btn-nav" onclick="proximaPagina()">AVANÇAR [Seta Dir / Espaço] ▶</button>
+            </div>
+            <button class="btn-voltar-menu" onclick="mostrarMenu()">↩ TERMINAR PROCESSO [Backspace / Esc]</button>
+        </div>
+
+        <div id="leitor-texto">
+            <p id="indicador-texto">MOONCORP_READER // ARQUIVO TEXTUAL</p>
+            <div id="caixa-texto-conteudo" class="caixa-texto-livro">Buscando blocos de dados...</div>
+            <button class="btn-voltar-menu" onclick="mostrarMenu()">↩ RETORNAR [Backspace / Esc]</button>
+        </div>
+
+    </div>
+
+    <script>
+        let modoLeitura = "texto"; // Começa em modo texto por padrão
+        let pastaAtual = "";
+        let paginaAtual = 1;
+        let totalPaginas = 0;
+        let noLeitor = false;
+        let indiceSelecionado = 0;
+        let bootConcluido = false;
+
+        const bootScreen = document.getElementById('boot-screen');
+        const mainInterface = document.getElementById('main-interface');
+        const dashboardDiv = document.getElementById('wrapper-dashboard');
+        const abasDiv = document.getElementById('sistema-abas');
+        const leitorHqDiv = document.getElementById('leitor-hq');
+        const leitorTextoDiv = document.getElementById('leitor-texto');
+        
+        const imagemPagina = document.getElementById('exibicao-pagina');
+        const indicadorPagina = document.getElementById('indicador-pagina');
+        const caixaTextoConteudo = document.getElementById('caixa-texto-conteudo');
+        const indicadorTexto = document.getElementById('indicador-texto');
+        
+        const txtTitulo = document.getElementById('sinopse-titulo');
+        const txtSinopse = document.getElementById('sinopse-texto');
+
+        const sndSelection = document.getElementById('snd-selection');
+        const sndEnter = document.getElementById('snd-enter');
+
+        sndSelection.volume = 0.25;
+        sndEnter.volume = 0.25;
+
+        function getBotoesAtivos() {
+            return document.querySelectorAll('.menu-capitulos-grid.ativa .botao-capitulo');
+        }
+
+        function tocarSom(som) {
+            if (!bootConcluido) return;
+            som.currentTime = 0;
+            som.play().catch(e => console.log("Áudio pendente."));
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                bootScreen.style.opacity = '0';
+                bootScreen.style.visibility = 'hidden';
+                mainInterface.style.opacity = '1';
+                bootConcluido = true;
+                
+                atualizarSinopse(getBotoesAtivos()[0], false);
+            }, 2800);
+        });
+
+        function mudarAba(tipo) {
+            if (noLeitor) return;
+            tocarSom(sndSelection);
+            
+            const abas = document.querySelectorAll('.aba-btn');
+            const grids = document.querySelectorAll('.menu-capitulos-grid');
+            const ctxTitulo = document.getElementById('contexto-titulo');
+            
+            abas.forEach(b => b.classList.remove('ativa'));
+            grids.forEach(g => g.classList.remove('ativa'));
+            
+            if (tipo === 'hq') {
+                abas[1].classList.add('ativa');
+                document.getElementById('menu-capitulos-hq').classList.add('ativa');
+                ctxTitulo.innerText = "MOONCORP // DRIVE_SELECT_CAP (DEATHNESS):";
+            } else {
+                abas[0].classList.add('ativa');
+                document.getElementById('menu-capitulos-livro').classList.add('ativa');
+                ctxTitulo.innerText = "MOONCORP // DRIVE_SELECT_TEXT (OVERTAKE):";
+            }
+            
+            indiceSelecionado = 0;
+            atualizarSinopse(getBotoesAtivos()[0], false);
+        }
+
+        function atualizarSinopse(elemento, deveTocarSom = true) {
+            if (!elemento) return;
+            const todosBotoes = document.querySelectorAll('.botao-capitulo');
+            todosBotoes.forEach(b => b.classList.remove('selecionado'));
+            
+            elemento.classList.add('selecionado');
+            txtTitulo.innerText = elemento.getAttribute('data-nome');
+            txtSinopse.innerText = elemento.getAttribute('data-sinopse');
+            
+            elemento.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            
+            if (deveTocarSom) {
+                tocarSom(sndSelection);
+            }
+        }
+
+        document.body.addEventListener('mouseenter', function(e) {
+            if (e.target && e.target.classList && e.target.classList.contains('botao-capitulo')) {
+                const btn = e.target;
+                const ativos = Array.from(getBotoesAtivos());
+                const index = ativos.indexOf(btn);
+                
+                if(!noLeitor && bootConcluido && index !== -1 && indiceSelecionado !== index) {
+                    indiceSelecionado = index;
+                    atualizarSinopse(btn, true);
+                }
+            }
+        }, true);
+
+        function abrirCapitulo(tipo, nomePasta, parametroExtra) {
+            tocarSom(sndEnter);
+            modoLeitura = tipo;
+            noLeitor = true;
+            
+            dashboardDiv.style.display = 'none';
+            abasDiv.style.display = 'none';
+            
+            if (tipo === 'hq') {
+                pastaAtual = nomePasta;
+                totalPaginas = parametroExtra;
+                paginaAtual = 1;
+                leitorHqDiv.style.display = 'block';
+                atualizarInterface();
+            } else if (tipo === 'texto') {
+                leitorTextoDiv.style.display = 'block';
+                indicadorTexto.innerText = `MOONCORP_READER // CONTEÚDO: ${parametroExtra.toUpperCase()}`;
+                caixaTextoConteudo.innerText = "Decodificando arquivos criptografados...";
+                
+                fetch(`${nomePasta}/${parametroExtra}`)
+                    .then(res => {
+                        if(!res.ok) throw new Error();
+                        return res.text();
+                    })
+                    .then(texto => {
+                        caixaTextoConteudo.textContent = texto;
+                        caixaTextoConteudo.scrollTop = 0;
+                    })
+                    .catch(() => {
+                        caixaTextoConteudo.innerHTML = "<span style='color: #ff3333;'>ERRO SISTÊMICO: Não foi possível ler o arquivo .txt especificado. Verifique o diretório.</span>";
+                    });
+            }
+        }
+
+        function atualizarInterface() {
+            imagemPagina.src = `${pastaAtual}/${paginaAtual}.png`;
+            indicadorPagina.innerText = `SISTEMA_LEITURA // PÁGINA: ${paginaAtual} / ${totalPaginas}`;
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function proximaPagina() {
+            if (modoLeitura === 'hq' && paginaAtual < totalPaginas) {
+                paginaAtual++;
+                atualizarInterface();
+                tocarSom(sndSelection);
+            } else if (modoLeitura === 'hq') {
+                alert("Fim da transmissão de dados deste capítulo.");
+            }
+        }
+
+        function paginaAnterior() {
+            if (modoLeitura === 'hq' && paginaAtual > 1) {
+                paginaAtual--;
+                atualizarInterface();
+                tocarSom(sndSelection);
+            }
+        }
+
+        function mostrarMenu() {
+            noLeitor = false;
+            leitorHqDiv.style.display = 'none';
+            leitorTextoDiv.style.display = 'none';
+            dashboardDiv.style.display = 'flex';
+            abasDiv.style.display = 'flex';
+            
+            const ativos = getBotoesAtivos();
+            atualizarSinopse(ativos[indiceSelecionado], false);
+            tocarSom(sndEnter);
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (!bootConcluido) return;
+            const ativos = getBotoesAtivos();
+
+            if (!noLeitor) {
+                if (event.key === 'ArrowRight') {
+                    if (indiceSelecionado < ativos.length - 1) {
+                        indiceSelecionado++;
+                        atualizarSinopse(ativos[indiceSelecionado], true);
+                    }
+                } else if (event.key === 'ArrowLeft') {
+                    if (indiceSelecionado > 0) {
+                        indiceSelecionado--;
+                        atualizarSinopse(ativos[indiceSelecionado], true);
+                    }
+                } else if (event.key === 'Enter') {
+                    if (ativos[indiceSelecionado]) ativos[indiceSelecionado].click();
+                } else if (event.key === 'Tab') {
+                    event.preventDefault();
+                    const isOvertakeAtiva = document.getElementById('menu-capitulos-livro').classList.contains('ativa');
+                    mudarAba(isOvertakeAtiva ? 'hq' : 'livro');
+                }
+            } else {
+                if (modoLeitura === 'hq') {
+                    if (event.key === 'ArrowRight' || event.key === ' ') {
+                        event.preventDefault();
+                        proximaPagina();
+                    } else if (event.key === 'ArrowLeft') {
+                        paginaAnterior();
+                    }
+                }
+                if (event.key === 'Backspace' || event.key === 'Escape') {
+                    mostrarMenu();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
